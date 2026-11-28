@@ -281,7 +281,18 @@ with st.sidebar:
         )
 
     st.divider()
-    st.markdown("**PROJECT LINKS**")
+    st.markdown("### WORKSPACE NAVIGATION")
+    page = st.radio(
+        "Navigate",
+        ["Executive overview", "Review queue", "Model comparison", "Quality assurance", "Exports & methodology"],
+        label_visibility="collapsed",
+    )
+    st.divider()
+    st.caption("ACTIVE DATASET")
+    st.markdown(f"**{len(st.session_state.raw_reviews):,} review records**")
+    st.caption("Human-in-the-loop · Six-dimension rubric")
+    st.divider()
+    st.markdown("**PROJECT RESOURCES**")
     st.markdown(f"[Source code ↗]({REPOSITORY_URL})")
     st.markdown("[Deployment guide ↗](https://docs.streamlit.io/deploy/streamlit-community-cloud)")
 
@@ -341,11 +352,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-overview_tab, reviews_tab, comparison_tab, qa_tab, exports_tab = st.tabs(
-    ["Overview", "Review queue", "Model comparison", "Quality assurance", "Exports & methodology"]
-)
-
-with overview_tab:
+if page == "Executive overview":
     _section_heading(
         "01 / MONITOR",
         "Review performance",
@@ -403,7 +410,7 @@ with overview_tab:
         hide_index=True,
     )
 
-with reviews_tab:
+elif page == "Review queue":
     _section_heading(
         "02 / EVALUATE",
         "Human review queue",
@@ -497,7 +504,7 @@ with reviews_tab:
                 )
                 st.rerun()
 
-with comparison_tab:
+elif page == "Model comparison":
     _section_heading(
         "03 / COMPARE",
         "Model and version comparison",
@@ -519,7 +526,7 @@ with comparison_tab:
         fig.update_layout(xaxis_title="Model", yaxis_title="Mean score (0–100)")
         st.plotly_chart(_style_figure(fig), use_container_width=True)
 
-with qa_tab:
+elif page == "Quality assurance":
     _section_heading(
         "04 / QUALITY CONTROL",
         "Quality assurance signals",
@@ -559,7 +566,7 @@ with qa_tab:
     )
     st.dataframe(agreement.round(3), use_container_width=True, hide_index=True)
 
-with exports_tab:
+else:
     _section_heading(
         "05 / EXPORT",
         "Reports and methodology",
