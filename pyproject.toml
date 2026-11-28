@@ -1,0 +1,21 @@
+[project]
+name = "ai-evaluation-qa-toolkit"
+version = "0.2.0"
+description = "A transparent, human-centred workbench for evaluating AI-generated responses."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+keywords = ["ai-evaluation", "quality-assurance", "human-evaluation", "streamlit"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+ignore = ["E501"]
