@@ -186,7 +186,17 @@ st.markdown(
         .hero { padding: 1.45rem; border-radius: 16px; }
         .hero h1 { font-size: 2rem; }
       }
-    </style>
+    
+      /* Portfolio polish: interaction, accessibility and responsive refinements */
+      [data-testid="stMetric"], [data-testid="stPlotlyChart"], [data-testid="stDataFrame"], div[data-testid="stForm"] { transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease; }
+      [data-testid="stMetric"]:hover, [data-testid="stPlotlyChart"]:hover { box-shadow: 0 10px 26px rgba(31,52,78,.08); border-color: #cbd8e6; }
+      .stButton>button, .stDownloadButton>button { min-height: 2.55rem; transition: all .16s ease; }
+      .stButton>button:hover, .stDownloadButton>button:hover { transform: translateY(-1px); box-shadow: 0 7px 18px rgba(49,91,145,.13); }
+      button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid rgba(19,139,136,.35)!important; outline-offset: 2px; }
+      [data-testid="stTabs"] button[role="tab"] { transition: color .16s ease, background .16s ease; }
+      @media(max-width:900px){.block-container{padding-left:1rem;padding-right:1rem}.hero{padding:1.5rem}.hero-meta{gap:6px}}
+      @media(max-width:600px){.block-container{padding-top:.8rem}.hero h1{font-size:1.85rem}.section-title{font-size:1.2rem}[data-testid="stMetric"]{padding:11px}}
+</style>
     """,
     unsafe_allow_html=True,
 )
