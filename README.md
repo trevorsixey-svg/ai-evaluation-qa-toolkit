@@ -10,6 +10,12 @@ A transparent, human-centred workbench for reviewing AI-generated responses, com
 **Status:** Portfolio project, version 0.2.0  
 **Data:** Synthetic demonstration records only.
 
+## Live demonstration
+
+**Try the deployed application:** https://trevorsixey-ai-evaluation.streamlit.app
+
+The live demo opens with the included synthetic sample dataset. Do not upload confidential, personal, regulated, client-owned or employer-owned data to the public demo.
+
 ## What it does
 
 - Imports CSV and JSON Lines evaluation datasets.
