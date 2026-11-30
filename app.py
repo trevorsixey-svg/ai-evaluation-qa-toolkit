@@ -1,8 +1,8 @@
 """Streamlit interface for the AI Evaluation & QA Workbench."""
 
 from __future__ import annotations
-import copy
 
+import copy
 import hashlib
 import uuid
 from pathlib import Path
