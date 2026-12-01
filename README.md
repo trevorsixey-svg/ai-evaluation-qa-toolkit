@@ -14,7 +14,7 @@ A polished, human-centred evaluation console for reviewing AI-generated response
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/Streamlit-1.67-FF4B4B?logo=streamlit&logoColor=white" alt="Streamlit">
-  <img src="https://img.shields.io/badge/Tests-29%20passing-16877F" alt="Tests">
+  <img src="https://img.shields.io/badge/Version-0.4.0-64748B" alt="Version">
   <img src="https://img.shields.io/badge/License-MIT-64748B" alt="MIT License">
 </p>
 
@@ -35,12 +35,15 @@ The system deliberately distinguishes human judgement from automated lexical dia
 |---|---|
 | Dataset ingestion | CSV and JSON Lines imports with size, row and schema validation |
 | Human evaluation | Six configurable dimensions rated on a 1–5 scale |
-| Weighted scoring | Transparent 0–100 scores with rating-coverage disclosure |
-| Review management | Review queue, model filter and manual assessment entry |
-| Model comparison | Descriptive summaries by model and version |
+| Rubric presets | Balanced, research accuracy, safety-sensitive, instruction compliance, customer support and creative profiles |
+| Weighted scoring | Transparent 0–100 scores with rating-coverage disclosure and normalised custom weights |
+| Review management | Filterable review queue, model filter and manual assessment entry |
+| Model comparison | Descriptive model/version summaries plus exact-prompt, task-category matched comparisons |
 | Reviewer agreement | Matched-review exact agreement and quadratic weighted Cohen's kappa |
+| Reviewer alignment | Dimension-level distance from the matched reviewer-panel median, with clear non-ground-truth interpretation |
+| Adjudication notes | Session-level consensus, further-review and no-change records with rationale |
 | Quality assurance | Lexical diagnostics and conservative flags for human investigation |
-| Reporting | CSV exports for evaluated and flagged records, plus JSON summaries |
+| Reporting | CSV exports, summary JSON, detailed JSON and self-contained print-ready HTML reports |
 | Engineering quality | Modular Python code, automated tests, linting and GitHub Actions CI |
 
 ## Evaluation rubric
@@ -74,8 +77,8 @@ The application follows a modular pipeline:
 2. Input validation and normalisation in src/io.py
 3. Weighted human-rubric scoring in src/evaluator.py
 4. Lexical diagnostics in src/quality.py
-5. Model comparison and reviewer agreement in src/reporting.py
-6. CSV and JSON outputs in src/exports.py
+5. Descriptive model comparison, paired-prompt analysis, reviewer agreement and alignment in src/reporting.py
+6. CSV, JSON and HTML report outputs in src/exports.py
 7. Interactive Streamlit interface in app.py
 
 ## Run locally
@@ -108,7 +111,7 @@ Open the local URL printed by Streamlit, usually http://localhost:8501.
     python -m pytest -q
     ruff check .
 
-The automated test suite covers scoring, weight validation, missing ratings, input validation, CSV and JSONL imports, lexical diagnostics, model comparisons, reviewer agreement, summary generation and spreadsheet-formula protection.
+The automated test suite covers scoring, weight validation, missing ratings, input validation, CSV and JSONL imports, lexical diagnostics, model comparisons, paired-prompt matching, reviewer agreement, reviewer alignment, detailed report generation, HTML escaping and spreadsheet-formula protection.
 
 ## Data and demonstration results
 
@@ -119,7 +122,9 @@ The included dataset is synthetic and contains six human-review records, three f
 - Human ratings structure reviewer judgement; they do not independently establish truth.
 - Required-term coverage and reference token-overlap F1 are lexical diagnostics only.
 - Heuristic flags are prompts for human inspection, not safety classifications or proof of policy violations.
-- Model comparisons are descriptive and can be affected by task mix, reviewer mix, sample size and missing ratings.
+- Model comparisons are descriptive and can be affected by task mix, reviewer mix, sample size and missing ratings. Paired comparisons include only exact prompt and task-category matches.
+- Reviewer alignment measures distance from the panel median; it is not a reviewer competence score or ground-truth measure.
+- Adjudication notes are recorded in session state and must be exported before the session ends.
 - Agreement statistics describe consistency, not correctness.
 - The application does not call external model APIs or independently verify factual claims.
 
@@ -140,8 +145,6 @@ See [Privacy and security](docs/privacy-security.md) and [Deployment guidance](d
 
 ## Roadmap
 
-- Configurable task-specific evaluation templates.
-- Reviewer calibration and adjudication workflows.
 - Secure persistent storage and role-based access for an approved deployment.
 - Optional model-provider integrations behind explicit configuration and privacy controls.
 - Expanded statistical reporting for evaluation programmes.
