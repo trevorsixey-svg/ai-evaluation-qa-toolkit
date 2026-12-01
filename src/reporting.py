@@ -242,9 +242,14 @@ def build_detailed_report(
 ) -> dict[str, object]:
     """Build a complete, machine-readable evaluation report."""
     frame = evaluated.copy()
-    flagged = frame[pd.to_numeric(frame.get("flag_count", 0), errors="coerce").fillna(0) > 0]
+    if "flag_count" in frame.columns:
+        flag_counts = pd.to_numeric(frame["flag_count"], errors="coerce").fillna(0)
+    else:
+        flag_counts = pd.Series(0, index=frame.index, dtype="int64")
+    flagged = frame[flag_counts > 0]
     return {
         "report_title": "AI Evaluation and Quality Assurance Report",
+        "generated_at": pd.Timestamp.now(tz="UTC").isoformat(),
         "summary": build_summary(frame),
         "rubric_weights": normalise_weights(DEFAULT_WEIGHTS if weights is None else weights),
         "model_comparison": _json_records(model_comparison(frame)),
