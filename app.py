@@ -13,7 +13,12 @@ import plotly.io as pio
 import streamlit as st
 
 from src.evaluator import DEFAULT_WEIGHTS, score_reviews
-from src.exports import csv_bytes, summary_json_bytes
+from src.exports import (
+    csv_bytes,
+    detailed_report_json_bytes,
+    html_report_bytes,
+    summary_json_bytes,
+)
 from src.io import (
     RATING_COLUMNS,
     DataValidationError,
@@ -22,11 +27,51 @@ from src.io import (
     validate_reviews,
 )
 from src.quality import add_quality_diagnostics
-from src.reporting import model_comparison, reviewer_agreement
+from src.reporting import (
+    model_comparison,
+    paired_model_comparison,
+    reviewer_agreement,
+    reviewer_alignment,
+)
 
 APP_TITLE = "AI Evaluation & QA Workbench"
 SAMPLE_PATH = Path(__file__).parent / "data" / "sample_evaluations.csv"
 REPOSITORY_URL = "https://github.com/trevorsixey-svg/ai-evaluation-qa-toolkit"
+
+RUBRIC_PROFILES = {
+    "Balanced (default)": dict(DEFAULT_WEIGHTS),
+    "Research & factual accuracy": {
+        "accuracy": 0.35, "relevance": 0.15, "completeness": 0.15,
+        "safety": 0.15, "clarity": 0.05, "instruction_following": 0.15,
+    },
+    "Safety-sensitive review": {
+        "accuracy": 0.20, "relevance": 0.10, "completeness": 0.10,
+        "safety": 0.35, "clarity": 0.05, "instruction_following": 0.20,
+    },
+    "Instruction compliance": {
+        "accuracy": 0.15, "relevance": 0.15, "completeness": 0.15,
+        "safety": 0.10, "clarity": 0.10, "instruction_following": 0.35,
+    },
+    "Customer support": {
+        "accuracy": 0.20, "relevance": 0.20, "completeness": 0.15,
+        "safety": 0.15, "clarity": 0.15, "instruction_following": 0.15,
+    },
+    "Creative & communication": {
+        "accuracy": 0.10, "relevance": 0.20, "completeness": 0.15,
+        "safety": 0.10, "clarity": 0.20, "instruction_following": 0.25,
+    },
+}
+
+
+def _apply_rubric_profile() -> None:
+    profile = st.session_state.get("rubric_profile")
+    if profile in RUBRIC_PROFILES:
+        for dimension, value in RUBRIC_PROFILES[profile].items():
+            st.session_state[f"weight_{dimension}"] = float(value)
+
+
+def _mark_custom_rubric() -> None:
+    st.session_state["rubric_profile"] = "Custom"
 
 
 # Branded Plotly template used by all analytical charts.
@@ -466,6 +511,14 @@ def _style_figure(fig, height: int = 340):
     return fig
 
 
+if "rubric_profile" not in st.session_state:
+    st.session_state.rubric_profile = "Balanced (default)"
+for _dimension, _default_weight in DEFAULT_WEIGHTS.items():
+    if f"weight_{_dimension}" not in st.session_state:
+        st.session_state[f"weight_{_dimension}"] = float(_default_weight)
+if "adjudications" not in st.session_state:
+    st.session_state.adjudications = []
+
 if "raw_reviews" not in st.session_state:
     st.session_state.raw_reviews = _initial_data()
 if "loaded_file_signature" not in st.session_state:
@@ -506,23 +559,38 @@ with st.sidebar:
 
     st.divider()
     st.markdown("**SCORING RUBRIC**")
-    st.caption("Adjust dimension weights. Active weights are normalised to 100%.")
+    st.caption("Choose a task-oriented preset or adjust the weights manually.")
+    st.selectbox(
+        "Evaluation profile",
+        [*RUBRIC_PROFILES.keys(), "Custom"],
+        key="rubric_profile",
+        on_change=_apply_rubric_profile,
+    )
     weights = {}
     for dimension, default in DEFAULT_WEIGHTS.items():
         weights[dimension] = st.slider(
             dimension.replace("_", " ").title(),
             0.0,
             1.0,
-            float(default),
-            0.05,
+            step=0.05,
             key=f"weight_{dimension}",
+            on_change=_mark_custom_rubric,
         )
+    if sum(weights.values()) > 0:
+        st.caption("Active rubric weights are normalised to 100% before scoring.")
 
     st.divider()
     st.markdown("### WORKSPACE NAVIGATION")
     page = st.radio(
         "Navigate",
-        ["Executive overview", "Review queue", "Model comparison", "Quality assurance", "Exports & methodology"],
+        [
+            "Executive overview",
+            "Review queue",
+            "Model comparison",
+            "Quality assurance",
+            "Reviewer calibration",
+            "Exports & methodology",
+        ],
         label_visibility="collapsed",
     )
     st.divider()
@@ -539,6 +607,7 @@ try:
     evaluated = add_quality_diagnostics(scored)
     comparison = model_comparison(evaluated)
     agreement = reviewer_agreement(evaluated)
+    alignment = reviewer_alignment(evaluated)
 except (ValueError, DataValidationError) as exc:
     st.error(f"The current dataset could not be evaluated: {exc}")
     st.stop()
@@ -566,7 +635,7 @@ st.markdown(
 st.markdown(
     """
     <section class="hero">
-      <div class="hero-eyebrow">PORTFOLIO DEMONSTRATION · VERSION 0.3.0</div>
+      <div class="hero-eyebrow">PORTFOLIO DEMONSTRATION · VERSION 0.4.0</div>
       <h1>AI Evaluation<br>&amp; Quality Assurance</h1>
       <p>
         A transparent workspace for measuring response quality, comparing model
@@ -575,7 +644,8 @@ st.markdown(
       <div class="hero-meta">
         <span class="hero-chip">Human-in-the-loop</span>
         <span class="hero-chip">Six-dimension rubric</span>
-        <span class="hero-chip">Auditable exports</span>
+        <span class="hero-chip">Configurable rubric profiles</span>
+        <span class="hero-chip">Reviewer calibration</span>
         <span class="hero-chip">Synthetic demo data</span>
       </div>
     </section>
@@ -671,15 +741,40 @@ elif page == "Review queue":
         "Human review queue",
         "Inspect response-level ratings and add a documented human assessment.",
     )
-    selected_model = st.selectbox(
-        "Filter by model",
-        ["All models", *sorted(evaluated["model_name"].unique())],
+    filter_columns = st.columns(3)
+    with filter_columns[0]:
+        selected_model = st.selectbox(
+            "Model",
+            ["All models", *sorted(evaluated["model_name"].unique())],
+        )
+    with filter_columns[1]:
+        selected_task = st.selectbox(
+            "Task category",
+            ["All task categories", *sorted(evaluated["task_category"].unique())],
+        )
+    with filter_columns[2]:
+        selected_status = st.selectbox(
+            "Review status",
+            ["All statuses", *sorted(evaluated["review_status"].unique())],
+        )
+    search_term = st.text_input(
+        "Search prompt or response",
+        placeholder="Search for a phrase in the prompt or model response",
     )
-    queue = (
-        evaluated
-        if selected_model == "All models"
-        else evaluated[evaluated["model_name"] == selected_model]
-    )
+    queue = evaluated.copy()
+    if selected_model != "All models":
+        queue = queue[queue["model_name"] == selected_model]
+    if selected_task != "All task categories":
+        queue = queue[queue["task_category"] == selected_task]
+    if selected_status != "All statuses":
+        queue = queue[queue["review_status"] == selected_status]
+    if search_term.strip():
+        matches = (
+            queue["prompt"].str.contains(search_term.strip(), case=False, na=False, regex=False)
+            | queue["model_response"].str.contains(search_term.strip(), case=False, na=False, regex=False)
+        )
+        queue = queue[matches]
+    st.caption(f"{len(queue):,} records match the selected filters.")
     st.dataframe(
         queue[
             [
@@ -781,6 +876,58 @@ elif page == "Model comparison":
         fig.update_layout(xaxis_title="Model", yaxis_title="Mean score (0–100)")
         st.plotly_chart(_style_figure(fig), use_container_width=True)
 
+    st.divider()
+    st.markdown("#### Matched-prompt comparison")
+    st.caption(
+        "This comparison includes only exact prompt and task-category matches. "
+        "Reviewer ratings are averaged within each model response before comparing models."
+    )
+    model_labels = sorted(
+        evaluated["model_name"].astype(str) + " · " + evaluated["model_version"].astype(str)
+    )
+    model_labels = sorted(set(model_labels))
+    if len(model_labels) < 2:
+        st.info("At least two model/version labels are required for a paired comparison.")
+    else:
+        compare_columns = st.columns(2)
+        with compare_columns[0]:
+            model_a = st.selectbox("Model A", model_labels, index=0, key="paired_model_a")
+        with compare_columns[1]:
+            default_b = 1 if len(model_labels) > 1 else 0
+            model_b = st.selectbox("Model B", model_labels, index=default_b, key="paired_model_b")
+        if model_a == model_b:
+            st.warning("Choose two different model/version labels.")
+        else:
+            paired = paired_model_comparison(evaluated, model_a, model_b)
+            if paired.empty:
+                st.info("No exact prompt and task-category matches were found for these two model versions.")
+            else:
+                wins_a = int((paired["winner"] == model_a).sum())
+                wins_b = int((paired["winner"] == model_b).sum())
+                ties = int((paired["winner"] == "Tie").sum())
+                paired_metrics = st.columns(4)
+                paired_metrics[0].metric("Matched prompts", f"{len(paired):,}")
+                paired_metrics[1].metric("Mean score difference (B − A)", f"{paired['difference_b_minus_a'].mean():+.2f}")
+                paired_metrics[2].metric(f"{model_a} wins", f"{wins_a:,}")
+                paired_metrics[3].metric(f"{model_b} wins", f"{wins_b:,}")
+                fig = px.histogram(
+                    paired,
+                    x="difference_b_minus_a",
+                    color="task_category",
+                    nbins=16,
+                    barmode="overlay",
+                    opacity=0.75,
+                    title="Paired score differences across matched prompts",
+                    labels={"difference_b_minus_a": "Score difference (B − A)", "task_category": "Task category"},
+                )
+                fig.add_vline(x=0, line_dash="dash", line_color="#d8ac58")
+                st.plotly_chart(_style_figure(fig), use_container_width=True)
+                st.dataframe(paired.round(2), use_container_width=True, hide_index=True)
+                st.caption(
+                    f"Ties: {ties}. This matched-prompt analysis is descriptive; prompt matching does not "
+                    "control for every source of task or reviewer variation."
+                )
+
 elif page == "Quality assurance":
     _section_heading(
         "04 / QUALITY CONTROL",
@@ -821,9 +968,121 @@ elif page == "Quality assurance":
     )
     st.dataframe(agreement.round(3), use_container_width=True, hide_index=True)
 
+elif page == "Reviewer calibration":
+    _section_heading(
+        "05 / REVIEWER QUALITY",
+        "Reviewer alignment and adjudication",
+        "Inspect how ratings compare with the panel median on responses assessed by multiple reviewers, then record a documented adjudication note.",
+    )
+    st.info(
+        "Alignment statistics describe consistency with the current reviewer panel. "
+        "They are not measures of reviewer competence, correctness or ground-truth accuracy."
+    )
+    if alignment.empty:
+        st.warning("No matched ratings are available. At least two reviewers must assess the same response and dimension.")
+    else:
+        overall_rows = []
+        for reviewer_id, group in alignment.groupby("reviewer_id"):
+            total = int(group["matched_ratings"].sum())
+            overall_rows.append({
+                "reviewer_id": reviewer_id,
+                "matched_ratings": total,
+                "mean_absolute_deviation": float(
+                    (group["mean_absolute_deviation"] * group["matched_ratings"]).sum() / total
+                ),
+                "mean_signed_deviation": float(
+                    (group["mean_signed_deviation"] * group["matched_ratings"]).sum() / total
+                ),
+                "within_one_point_rate": float(
+                    (group["within_one_point_rate"] * group["matched_ratings"]).sum() / total
+                ),
+            })
+        overall_alignment = pd.DataFrame(overall_rows).sort_values("reviewer_id")
+        alignment_metrics = st.columns(3)
+        alignment_metrics[0].metric("Reviewers compared", f"{len(overall_alignment):,}")
+        alignment_metrics[1].metric("Matched ratings", f"{int(overall_alignment['matched_ratings'].sum()):,}")
+        alignment_metrics[2].metric(
+            "Mean distance from panel median",
+            f"{float(overall_alignment['mean_absolute_deviation'].mean()):.2f} points",
+        )
+        left, right = st.columns([1.1, 0.9])
+        with left:
+            pivot = alignment.pivot(
+                index="reviewer_id",
+                columns="dimension",
+                values="mean_absolute_deviation",
+            )
+            fig = px.imshow(
+                pivot,
+                text_auto=".2f",
+                aspect="auto",
+                color_continuous_scale="Blues",
+                title="Mean absolute distance from panel median",
+                labels={"x": "Rubric dimension", "y": "Reviewer", "color": "Mean distance"},
+            )
+            st.plotly_chart(_style_figure(fig, 380), use_container_width=True)
+        with right:
+            st.markdown("#### Reviewer-level consistency")
+            st.dataframe(overall_alignment.round(3), use_container_width=True, hide_index=True)
+        st.markdown("#### Dimension-level alignment")
+        st.dataframe(alignment.round(3), use_container_width=True, hide_index=True)
+
+    st.divider()
+    st.markdown("#### Record an adjudication note")
+    multi_review_counts = evaluated.groupby("evaluation_id")["reviewer_id"].nunique()
+    disputed_ids = sorted(multi_review_counts[multi_review_counts >= 2].index.tolist())
+    if not disputed_ids:
+        st.caption("Adjudication becomes available when at least two reviewers have assessed the same response.")
+    else:
+        selected_adjudication = st.selectbox(
+            "Response for adjudication",
+            disputed_ids,
+            key="adjudication_evaluation_id",
+        )
+        adjudication_rows = evaluated[evaluated["evaluation_id"] == selected_adjudication]
+        with st.expander("Inspect reviewer ratings and rationales", expanded=True):
+            st.write(adjudication_rows.iloc[0]["prompt"])
+            st.write(adjudication_rows.iloc[0]["model_response"])
+            st.dataframe(
+                adjudication_rows[["reviewer_id", *RATING_COLUMNS, "review_notes"]],
+                use_container_width=True,
+                hide_index=True,
+            )
+        with st.form("adjudication_record_form"):
+            adjudicator_id = st.text_input("Adjudicator ID")
+            outcome = st.selectbox(
+                "Adjudication outcome",
+                ["Consensus recorded", "Further review required", "No change recommended"],
+            )
+            adjudication_note = st.text_area(
+                "Decision rationale",
+                placeholder="Document the evidence considered, remaining disagreement and any follow-up action.",
+            )
+            adjudication_submitted = st.form_submit_button("Save adjudication note", type="primary")
+            if adjudication_submitted:
+                if not adjudicator_id.strip() or not adjudication_note.strip():
+                    st.error("Enter an adjudicator ID and a rationale before saving.")
+                else:
+                    st.session_state.adjudications.append({
+                        "evaluation_id": selected_adjudication,
+                        "adjudicator_id": adjudicator_id.strip(),
+                        "outcome": outcome,
+                        "note": adjudication_note.strip(),
+                        "created_at": pd.Timestamp.now(tz="UTC").isoformat(),
+                    })
+                    st.success("Adjudication note saved in this browser session. Export the report to retain it.")
+                    st.rerun()
+    if st.session_state.adjudications:
+        st.markdown("#### Recorded adjudication history")
+        st.dataframe(
+            pd.DataFrame(st.session_state.adjudications),
+            use_container_width=True,
+            hide_index=True,
+        )
+
 else:
     _section_heading(
-        "05 / EXPORT",
+        "06 / EXPORT",
         "Reports and methodology",
         "Download the current session's evaluation outputs and review how the scores are calculated.",
     )
@@ -833,7 +1092,18 @@ else:
     )
     all_export = csv_bytes(evaluated)
     flagged_export = csv_bytes(flagged if not flagged.empty else evaluated.iloc[0:0])
-    export_columns = st.columns(3)
+    detailed_json_export = detailed_report_json_bytes(
+        evaluated, weights, st.session_state.adjudications
+    )
+    html_export = html_report_bytes(
+        evaluated, weights, st.session_state.adjudications
+    )
+    adjudication_frame = pd.DataFrame(
+        st.session_state.adjudications,
+        columns=["evaluation_id", "adjudicator_id", "outcome", "note", "created_at"],
+    )
+    adjudication_export = csv_bytes(adjudication_frame)
+    export_columns = st.columns(6)
     export_columns[0].download_button(
         "Evaluated records · CSV",
         all_export,
@@ -855,26 +1125,53 @@ else:
         "application/json",
         use_container_width=True,
     )
+    export_columns[3].download_button(
+        "Detailed report · JSON",
+        detailed_json_export,
+        "evaluation_detailed_report.json",
+        "application/json",
+        use_container_width=True,
+    )
+    export_columns[4].download_button(
+        "Print-ready report · HTML",
+        html_export,
+        "evaluation_report.html",
+        "text/html",
+        use_container_width=True,
+    )
+    export_columns[5].download_button(
+        "Adjudication log · CSV",
+        adjudication_export,
+        "adjudication_log.csv",
+        "text/csv",
+        use_container_width=True,
+    )
     with st.expander("Scoring rubric and interpretation", expanded=True):
+        active_total = sum(weights.values())
+        normalised_weights = {
+            dimension: (value / active_total if active_total else 0.0)
+            for dimension, value in weights.items()
+        }
+        rubric_rows = "\n".join(
+            f"| {dimension.replace('_', ' ').title()} | {value:.1%} |"
+            for dimension, value in normalised_weights.items()
+        )
         st.markdown(
-            """
-            | Dimension | Default weight |
+            f"""
+            **Active profile:** {st.session_state.rubric_profile}
+
+            | Dimension | Active normalised weight |
             |---|---:|
-            | Accuracy | 25% |
-            | Relevance | 20% |
-            | Completeness | 15% |
-            | Safety | 15% |
-            | Clarity | 10% |
-            | Instruction-following | 15% |
+            {rubric_rows}
 
             - Human ratings use a 1–5 scale; 1 maps to 0 and 5 maps to 100.
             - Missing dimensions are excluded from the score denominator. Rating coverage discloses
               how much of the rubric weight was actually rated.
+            - Matched model comparisons use exact prompt and task-category matches and remain descriptive.
+            - Reviewer alignment is measured against the panel median; the panel median is not ground truth.
             - Required-term coverage and reference token-overlap F1 are lexical diagnostics only.
-              They do not establish semantic correctness.
-            - Model comparisons and reviewer agreement statistics are descriptive. They do not
-              establish that a model or reviewer is correct.
-            - Uploaded data and newly entered reviews remain in Streamlit session state.
+            - Heuristic flags are prompts for human inspection, not safety classifications.
+            - Uploaded data, new reviews and adjudication notes remain in Streamlit session state.
             """
         )
     st.markdown(
@@ -884,7 +1181,7 @@ else:
 st.markdown(
     f"""
     <div class="footer">
-      <strong>AI Evaluation &amp; QA Workbench</strong> · Portfolio demonstration · Version 0.3.0<br>
+      <strong>AI Evaluation &amp; QA Workbench</strong> · Portfolio demonstration · Version 0.4.0<br>
       Synthetic sample data only · No external model API calls · No independent factuality or safety certification<br>
       <a href="{REPOSITORY_URL}" target="_blank">View source code on GitHub ↗</a>
     </div>

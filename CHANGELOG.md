@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 - 2026-12-01
+
+- Added task-oriented rubric presets for balanced, research, safety-sensitive, instruction-compliance, customer-support and creative evaluation.
+- Added exact-prompt and task-category paired model comparisons with score differences and win/tie summaries.
+- Added reviewer alignment diagnostics against matched-panel medians, with dimension-level and reviewer-level summaries.
+- Added an adjudication note workflow for recording consensus, further-review and no-change outcomes with reviewer rationale.
+- Added self-contained HTML and detailed JSON reports containing rubric weights, model comparisons, reviewer agreement, reviewer alignment, heuristic flags and adjudication notes.
+- Expanded automated tests for paired comparisons, reviewer alignment, report completeness and HTML escaping.
+- Retained session-only data handling and explicit limitations: alignment is not ground truth, and lexical flags do not certify factuality or safety.
+
 ## 0.3.0 - 2026-11-28
 
 - Redesigned the Streamlit interface with a responsive portfolio hero, KPI cards and consistent visual styling.

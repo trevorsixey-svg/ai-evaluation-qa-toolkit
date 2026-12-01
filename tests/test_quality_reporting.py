@@ -2,10 +2,22 @@ import pandas as pd
 import pytest
 
 from src.evaluator import score_reviews
-from src.exports import csv_bytes, protect_spreadsheet_formulas
+from src.exports import (
+    csv_bytes,
+    detailed_report_json_bytes,
+    html_report_bytes,
+    protect_spreadsheet_formulas,
+)
 from src.io import RATING_COLUMNS, validate_reviews
 from src.quality import add_quality_diagnostics, required_term_coverage, token_overlap_f1
-from src.reporting import build_summary, model_comparison, reviewer_agreement
+from src.reporting import (
+    build_detailed_report,
+    build_summary,
+    model_comparison,
+    paired_model_comparison,
+    reviewer_agreement,
+    reviewer_alignment,
+)
 
 
 def sample_reviews():
@@ -75,3 +87,82 @@ def test_summary_reports_counts_and_disclaimer():
     assert summary["review_records"] == 2
     assert summary["unique_responses"] == 1
     assert "not an independent" in summary["interpretation"]
+
+
+
+def test_paired_model_comparison_matches_exact_prompt_and_task_category():
+    records = []
+    for model, version, prompt, rating in [
+        ("Model-A", "1", "Explain photosynthesis.", 3),
+        ("Model-B", "2", "Explain photosynthesis.", 5),
+        ("Model-A", "1", "Explain gravity.", 4),
+    ]:
+        record = {
+            "evaluation_id": f"evaluation-{len(records) + 1}",
+            "review_id": f"review-{len(records) + 1}",
+            "prompt": prompt,
+            "model_response": "A sufficiently detailed example response for evaluation.",
+            "model_name": model,
+            "model_version": version,
+            "task_category": "science",
+            "reviewer_id": "reviewer-1",
+            "review_notes": "Reviewed against the prompt.",
+        }
+        record.update({dimension: rating for dimension in RATING_COLUMNS})
+        records.append(record)
+
+    evaluated = add_quality_diagnostics(score_reviews(validate_reviews(pd.DataFrame(records))))
+    paired = paired_model_comparison(evaluated, "Model-A · 1", "Model-B · 2")
+    assert len(paired) == 1
+    assert paired.loc[0, "score_a"] == pytest.approx(50.0)
+    assert paired.loc[0, "score_b"] == pytest.approx(100.0)
+    assert paired.loc[0, "difference_b_minus_a"] == pytest.approx(50.0)
+    assert paired.loc[0, "winner"] == "Model-B · 2"
+
+
+def test_reviewer_alignment_uses_only_matched_panel_ratings():
+    evaluated = add_quality_diagnostics(score_reviews(sample_reviews()))
+    result = reviewer_alignment(evaluated)
+    accuracy = result[result["dimension"] == "accuracy"]
+    assert len(accuracy) == 2
+    assert accuracy["matched_ratings"].tolist() == [1, 1]
+    assert accuracy["mean_absolute_deviation"].tolist() == pytest.approx([0.5, 0.5])
+    assert accuracy["within_one_point_rate"].tolist() == pytest.approx([1.0, 1.0])
+
+
+def test_reviewer_alignment_excludes_unmatched_ratings():
+    frame = sample_reviews().iloc[[0]].copy()
+    result = reviewer_alignment(frame)
+    assert result.empty
+
+
+def test_detailed_report_includes_rubric_alignment_and_adjudication():
+    evaluated = add_quality_diagnostics(score_reviews(sample_reviews()))
+    adjudications = [{
+        "evaluation_id": "E1",
+        "adjudicator_id": "lead-reviewer",
+        "outcome": "Consensus recorded",
+        "note": "Reviewed both rationales.",
+        "created_at": "2026-12-01T00:00:00+00:00",
+    }]
+    report = build_detailed_report(
+        evaluated,
+        adjudications=adjudications,
+    )
+    assert report["summary"]["review_records"] == 2
+    assert sum(report["rubric_weights"].values()) == pytest.approx(1.0)
+    assert len(report["reviewer_alignment"]) == 12
+    assert report["adjudications"][0]["outcome"] == "Consensus recorded"
+    assert b"reviewer_alignment" in detailed_report_json_bytes(
+        evaluated, adjudications=adjudications
+    )
+
+
+def test_html_report_escapes_uploaded_model_labels():
+    frame = sample_reviews()
+    frame["model_name"] = "<script>alert('x')</script>"
+    evaluated = add_quality_diagnostics(score_reviews(frame))
+    report = html_report_bytes(evaluated)
+    assert b"&lt;script&gt;" in report
+    assert b"<script>alert" not in report
+    assert b"Reviewer alignment" in report
