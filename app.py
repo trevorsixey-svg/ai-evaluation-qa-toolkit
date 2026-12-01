@@ -741,15 +741,40 @@ elif page == "Review queue":
         "Human review queue",
         "Inspect response-level ratings and add a documented human assessment.",
     )
-    selected_model = st.selectbox(
-        "Filter by model",
-        ["All models", *sorted(evaluated["model_name"].unique())],
+    filter_columns = st.columns(3)
+    with filter_columns[0]:
+        selected_model = st.selectbox(
+            "Model",
+            ["All models", *sorted(evaluated["model_name"].unique())],
+        )
+    with filter_columns[1]:
+        selected_task = st.selectbox(
+            "Task category",
+            ["All task categories", *sorted(evaluated["task_category"].unique())],
+        )
+    with filter_columns[2]:
+        selected_status = st.selectbox(
+            "Review status",
+            ["All statuses", *sorted(evaluated["review_status"].unique())],
+        )
+    search_term = st.text_input(
+        "Search prompt or response",
+        placeholder="Search for a phrase in the prompt or model response",
     )
-    queue = (
-        evaluated
-        if selected_model == "All models"
-        else evaluated[evaluated["model_name"] == selected_model]
-    )
+    queue = evaluated.copy()
+    if selected_model != "All models":
+        queue = queue[queue["model_name"] == selected_model]
+    if selected_task != "All task categories":
+        queue = queue[queue["task_category"] == selected_task]
+    if selected_status != "All statuses":
+        queue = queue[queue["review_status"] == selected_status]
+    if search_term.strip():
+        matches = (
+            queue["prompt"].str.contains(search_term.strip(), case=False, na=False, regex=False)
+            | queue["model_response"].str.contains(search_term.strip(), case=False, na=False, regex=False)
+        )
+        queue = queue[matches]
+    st.caption(f"{len(queue):,} records match the selected filters.")
     st.dataframe(
         queue[
             [
@@ -1057,7 +1082,7 @@ elif page == "Reviewer calibration":
 
 else:
     _section_heading(
-        "05 / EXPORT",
+        "06 / EXPORT",
         "Reports and methodology",
         "Download the current session's evaluation outputs and review how the scores are calculated.",
     )
