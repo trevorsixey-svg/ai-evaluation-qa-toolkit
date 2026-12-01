@@ -98,8 +98,8 @@ def test_paired_model_comparison_matches_exact_prompt_and_task_category():
         ("Model-A", "1", "Explain gravity.", 4),
     ]:
         record = {
-            "evaluation_id": f"{model}-{prompt[:4]}",
-            "review_id": f"review-{model}-{prompt[:4]}",
+            "evaluation_id": f"evaluation-{len(records) + 1}",
+            "review_id": f"review-{len(records) + 1}",
             "prompt": prompt,
             "model_response": "A sufficiently detailed example response for evaluation.",
             "model_name": model,
