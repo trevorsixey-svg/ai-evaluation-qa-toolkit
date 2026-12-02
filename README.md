@@ -1,10 +1,13 @@
 # AI Evaluation & Quality Assurance Workbench
 
+
+> **Access note:** Anonymous requests currently redirect to Streamlit Community Cloud sign-in. To make this application publicly viewable, change its Sharing setting to **This app is public and searchable** in Streamlit Community Cloud.
+
 A polished, human-centred evaluation console for reviewing AI-generated responses, comparing model outputs and recording evidence-led quality decisions.
 
 <p align="center">
   <a href="https://trevorsixey-ai-evaluation.streamlit.app">
-    <img src="https://img.shields.io/badge/OPEN-LIVE_DEMO-16877F?style=for-the-badge&logo=streamlit&logoColor=white" alt="Open live demo">
+    <img src="https://img.shields.io/badge/APP_URL-SIGN--IN_REQUIRED-64748B?style=for-the-badge&logo=streamlit&logoColor=white" alt="Streamlit app URL; sign-in currently required">
   </a>
   <a href="https://github.com/trevorsixey-svg/ai-evaluation-qa-toolkit/actions">
     <img src="https://img.shields.io/badge/CI-PASSING-2E8B57?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI">
@@ -18,7 +21,7 @@ A polished, human-centred evaluation console for reviewing AI-generated response
   <img src="https://img.shields.io/badge/License-MIT-64748B" alt="MIT License">
 </p>
 
-**Live application:** [trevorsixey-ai-evaluation.streamlit.app](https://trevorsixey-ai-evaluation.streamlit.app)  
+**Streamlit app URL (sign-in currently required):** [trevorsixey-ai-evaluation.streamlit.app](https://trevorsixey-ai-evaluation.streamlit.app)  
 **Repository:** [github.com/trevorsixey-svg/ai-evaluation-qa-toolkit](https://github.com/trevorsixey-svg/ai-evaluation-qa-toolkit)
 
 > **Demo notice:** The public application loads synthetic demonstration records. Do not upload confidential, personal, regulated, client-owned or employer-owned data.
