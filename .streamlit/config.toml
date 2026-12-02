@@ -7,7 +7,6 @@ textColor = "#26384D"
 font = "sans serif"
 
 
-[theme]
 
 [server]
 maxUploadSize = 10
