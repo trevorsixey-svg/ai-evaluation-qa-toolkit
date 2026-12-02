@@ -7,7 +7,7 @@ A polished, human-centred evaluation console for reviewing AI-generated response
 
 <p align="center">
   <a href="https://trevorsixey-ai-evaluation.streamlit.app">
-    <img src="https://img.shields.io/badge/APP_URL-SIGN--IN_REQUIRED-64748B?style=for-the-badge&logo=streamlit&logoColor=white" alt="Streamlit app URL; sign-in currently required">
+    <img src="https://img.shields.io/badge/LIVE_APP-PUBLIC_VERIFIED-16877F?style=for-the-badge&logo=streamlit&logoColor=white" alt="Public Streamlit application verified">
   </a>
   <a href="https://github.com/trevorsixey-svg/ai-evaluation-qa-toolkit/actions">
     <img src="https://img.shields.io/badge/CI-PASSING-2E8B57?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI">
@@ -21,7 +21,7 @@ A polished, human-centred evaluation console for reviewing AI-generated response
   <img src="https://img.shields.io/badge/License-MIT-64748B" alt="MIT License">
 </p>
 
-**Streamlit app URL (sign-in currently required):** [trevorsixey-ai-evaluation.streamlit.app](https://trevorsixey-ai-evaluation.streamlit.app)  
+**Live public Streamlit application:** [trevorsixey-ai-evaluation.streamlit.app](https://trevorsixey-ai-evaluation.streamlit.app)  
 **Repository:** [github.com/trevorsixey-svg/ai-evaluation-qa-toolkit](https://github.com/trevorsixey-svg/ai-evaluation-qa-toolkit)
 
 > **Demo notice:** The public application loads synthetic demonstration records. Do not upload confidential, personal, regulated, client-owned or employer-owned data.
