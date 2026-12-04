@@ -1,0 +1,32 @@
+name: Feature request
+description: Propose a measurable improvement to the AI evaluation and QA workbench.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Evaluation need
+      description: What evaluation limitation or reviewer need should be addressed?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Include rubric behaviour, reproducibility, evidence traceability and tests.
+    validations:
+      required: true
+  - type: textarea
+    id: safeguards
+    attributes:
+      label: Quality and safety safeguards
+      description: Explain how the change avoids treating heuristic scores as factuality or safety certification.
+    validations:
+      required: true
