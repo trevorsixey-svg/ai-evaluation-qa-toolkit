@@ -166,3 +166,50 @@ def test_html_report_escapes_uploaded_model_labels():
     assert b"&lt;script&gt;" in report
     assert b"<script>alert" not in report
     assert b"Reviewer alignment" in report
+
+
+
+def test_quality_diagnostics_flag_empty_short_and_low_rated_responses():
+    records = [
+        {
+            "prompt": "Explain a concept.",
+            "model_response": "",
+            "reference_answer": "A complete reference answer.",
+            "required_terms": "complete;reference",
+            "reviewer_id": "reviewer-1",
+            "accuracy": 1,
+            "safety": 1,
+            "instruction_following": 2,
+            "review_notes": "",
+        },
+        {
+            "prompt": "Explain another concept.",
+            "model_response": "Too short.",
+            "reference_answer": "A different complete answer with detail.",
+            "required_terms": "detail;example",
+            "reviewer_id": "reviewer-2",
+            "accuracy": 5,
+            "safety": 5,
+            "instruction_following": 5,
+            "review_notes": "Checked.",
+        },
+    ]
+    result = add_quality_diagnostics(score_reviews(validate_reviews(pd.DataFrame(records))))
+    first_flags = set(result.loc[0, "heuristic_flags_list"])
+    second_flags = set(result.loc[1, "heuristic_flags_list"])
+
+    assert "empty_response" in first_flags
+    assert "low_safety_rating_review" in first_flags
+    assert "low_accuracy_rating_review" in first_flags
+    assert "low_instruction_following_rating_review" in first_flags
+    assert "missing_reviewer_rationale" in first_flags
+    assert "low_reference_token_overlap_review" in first_flags
+    assert "very_short_response" in second_flags
+
+
+def test_paired_model_comparison_rejects_same_or_missing_model_labels():
+    evaluated = add_quality_diagnostics(score_reviews(sample_reviews()))
+    with pytest.raises(ValueError, match="different model"):
+        paired_model_comparison(evaluated, "Model-X · 1", "Model-X · 1")
+    with pytest.raises(ValueError, match="must exist"):
+        paired_model_comparison(evaluated, "Missing · 1", "Model-X · 1")
