@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -53,3 +54,19 @@ def test_unrated_record_has_no_score():
     result = score_reviews(frame_with_ratings())
     assert pd.isna(result.loc[0, "weighted_score"])
     assert result.loc[0, "review_status"] == "Not started"
+
+
+
+def test_non_finite_weight_is_rejected():
+    with pytest.raises(ValueError, match="finite non-negative"):
+        normalise_weights({"accuracy": np.nan})
+
+
+def test_score_without_positive_weight_on_rated_dimensions_is_not_reported():
+    result = score_reviews(
+        frame_with_ratings(accuracy=5),
+        weights={"relevance": 1.0},
+    )
+    assert pd.isna(result.loc[0, "weighted_score"])
+    assert result.loc[0, "rating_coverage"] == 0.0
+    assert result.loc[0, "review_status"] == "In progress"
