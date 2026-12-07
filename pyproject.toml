@@ -22,7 +22,7 @@ ignore = ["E501"]
 
 [tool.coverage.run]
 branch = true
-source = ["."]
+source = ["src"]
 omit = ["tests/*", "*/tests/*", ".venv/*", "*/site-packages/*"]
 
 [tool.coverage.report]
