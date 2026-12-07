@@ -3,4 +3,4 @@ numpy>=2.0,<3.0
 scikit-learn>=1.5,<2.0
 streamlit==1.67.0
 plotly>=5.24,<7.0
-matplotlib>=3.8,<4.0
+matplotlib>=3.11.2,<4.0
